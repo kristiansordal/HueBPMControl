@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="HueHapi.ColorPickerDialog"
+        Title="Pick a Color"
+        Width="380" Height="480"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+  <Grid Margin="20" RowDefinitions="*,Auto">
+    <!-- Full ColorPicker -->
+    <ColorPicker Name="Picker"
+                 Grid.Row="0"
+                 IsAlphaEnabled="False"
+                 IsColorPaletteVisible="False"/>
+
+    <!-- Buttons -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10" Margin="0,20,0,0">
+      <Button Name="OkButton" Content="OK" Width="100" Height="35"/>
+      <Button Name="CancelButton" Content="Cancel" Width="100" Height="35"/>
+    </StackPanel>
+  </Grid>
+</Window>
