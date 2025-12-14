@@ -75,15 +75,24 @@ public sealed class AudioBeatListener : IDisposable
     private readonly Channel<BeatInfo> _channel;
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
     private double _lastBeatTime = -1;
-    private double _bpm = 120;
+    private double _bpm = 128;  // Start with typical house/techno BPM
     private int _beatIndex;
-    private readonly Queue<double> _energyHistory = new();
+    private readonly Queue<double> _bassEnergyHistory = new();
+    private readonly Queue<double> _beatIntervals = new();  // Track beat intervals for BPM
     private readonly object _lock = new();
     private const int SampleRate = 44100;
-    private const double BeatThreshold = 1.5; // Multiplier for average energy
-    private const int HistorySize = 43; // ~1 second at 44.1kHz with buffer size 4096
+    private const double BeatThreshold = 1.4;  // Sensitivity for beat detection
+    private const int HistorySize = 30;  // ~0.7 seconds of history
+    private const double MinBeatInterval = 0.2;  // Min 200ms between beats (300 BPM max)
+    private const double MaxBeatInterval = 1.5;  // Max 1.5s between beats (40 BPM min)
+    private const int BpmHistorySize = 8;  // Number of intervals to average for BPM
     private System.Diagnostics.Process? _ffmpegProcess;
     private bool _disposed = false;
+    
+    // Low-pass filter state for bass isolation
+    private double _lpfState1 = 0;
+    private double _lpfState2 = 0;
+    private const double LpfCutoff = 150.0;  // Hz - focus on kick drum frequencies
 
     public AudioBeatListener(int deviceIndex, Channel<BeatInfo> channel)
     {
@@ -322,12 +331,7 @@ public sealed class AudioBeatListener : IDisposable
                             Console.WriteLine($"[AudioBeatListener]     - Did you grant microphone permissions to this app?");
                         }
                     }
-                    else if (totalBuffers % 500 == 0 && nonZeroBuffers > 0)
-                    {
-                        // Periodic signal strength update
-                        var bars = new string('#', (int)(signalStrength * 50));
-                        Console.WriteLine($"[AudioBeatListener] Signal: [{bars.PadRight(50)}] {signalStrength:F3}");
-                    }
+                    // Removed periodic signal strength logging to reduce spam
 
                     ProcessAudioBuffer(buffer, bytesRead);
                 }
@@ -358,6 +362,23 @@ public sealed class AudioBeatListener : IDisposable
         Console.WriteLine($"[AudioBeatListener] Stopped reading. Total buffers: {totalBuffers}, Signal detected in: {nonZeroBuffers} ({(nonZeroBuffers * 100.0 / Math.Max(1, totalBuffers)):F1}%)");
     }
 
+    /// <summary>
+    /// Simple 2-pole low-pass filter for bass isolation
+    /// </summary>
+    private double ApplyLowPassFilter(double input)
+    {
+        // Compute filter coefficient (simplified Butterworth approximation)
+        double rc = 1.0 / (2.0 * Math.PI * LpfCutoff);
+        double dt = 1.0 / SampleRate;
+        double alpha = dt / (rc + dt);
+        
+        // Two-pole filter for steeper rolloff
+        _lpfState1 += alpha * (input - _lpfState1);
+        _lpfState2 += alpha * (_lpfState1 - _lpfState2);
+        
+        return _lpfState2;
+    }
+
     private void ProcessAudioBuffer(byte[] buffer, int bytesRead)
     {
         // Convert 16-bit PCM to float samples
@@ -367,68 +388,71 @@ public sealed class AudioBeatListener : IDisposable
             return;
         }
         
-        float[] samples = new float[sampleCount];
-        
+        // Apply low-pass filter and calculate bass energy
+        double bassEnergy = 0;
         for (int i = 0; i < sampleCount; i++)
         {
             short sample = BitConverter.ToInt16(buffer, i * 2);
-            samples[i] = sample / 32768f;
+            double normalized = sample / 32768.0;
+            
+            // Apply low-pass filter to isolate bass frequencies
+            double bassSample = ApplyLowPassFilter(normalized);
+            bassEnergy += bassSample * bassSample;
         }
-
-        // Calculate RMS energy
-        double sumSquares = 0;
-        for (int i = 0; i < samples.Length; i++)
-        {
-            sumSquares += samples[i] * samples[i];
-        }
-        double rms = Math.Sqrt(sumSquares / samples.Length);
-        double energy = rms * 1000; // Scale for better sensitivity
+        
+        // RMS of bass frequencies
+        double bassRms = Math.Sqrt(bassEnergy / sampleCount) * 1000;
 
         lock (_lock)
         {
-            _energyHistory.Enqueue(energy);
-            if (_energyHistory.Count > HistorySize)
+            _bassEnergyHistory.Enqueue(bassRms);
+            if (_bassEnergyHistory.Count > HistorySize)
             {
-                _energyHistory.Dequeue();
+                _bassEnergyHistory.Dequeue();
             }
 
-            if (_energyHistory.Count < HistorySize)
+            if (_bassEnergyHistory.Count < HistorySize / 2)
             {
-                // Log progress when building history
-                if (_energyHistory.Count == 1)
-                {
-                    Console.WriteLine($"[AudioBeatListener] Building energy history... ({_energyHistory.Count}/{HistorySize})");
-                }
                 return; // Need more data
             }
 
-            // Calculate average energy
-            double avgEnergy = _energyHistory.Average();
+            // Calculate average and variance of bass energy
+            double avgEnergy = _bassEnergyHistory.Average();
+            double variance = _bassEnergyHistory.Sum(e => (e - avgEnergy) * (e - avgEnergy)) / _bassEnergyHistory.Count;
+            double stdDev = Math.Sqrt(variance);
             
-            // Log if we're getting audio but no beats (energy is very low)
-            if (_beatIndex % 200 == 0 && avgEnergy < 0.001)
-            {
-                Console.WriteLine($"[AudioBeatListener] WARNING: Very low audio energy ({avgEnergy:F6}). Check if audio is playing in Rekordbox!");
-            }
-
-            // Detect beat if energy spike is significant
-            // Lower threshold if avgEnergy is very low (might be quiet audio)
-            double effectiveThreshold = avgEnergy > 0.001 ? BeatThreshold : 1.2; // Lower threshold for quiet audio
+            // Adaptive threshold: use standard deviation for more robust detection
+            double threshold = avgEnergy + (stdDev * BeatThreshold);
             
-            if (energy > avgEnergy * effectiveThreshold && avgEnergy > 0.0001) // Lower minimum threshold
+            // Minimum energy floor to avoid triggering on silence
+            if (avgEnergy < 0.01) return;
+            
+            var now = _stopwatch.Elapsed.TotalSeconds;
+            double timeSinceLastBeat = _lastBeatTime >= 0 ? now - _lastBeatTime : 999;
+            
+            // Detect beat: energy spike above threshold AND enough time since last beat
+            if (bassRms > threshold && timeSinceLastBeat >= MinBeatInterval)
             {
-                var now = _stopwatch.Elapsed.TotalSeconds;
-                
-                if (_lastBeatTime >= 0)
+                if (_lastBeatTime >= 0 && timeSinceLastBeat <= MaxBeatInterval)
                 {
-                    var delta = now - _lastBeatTime;
-                    if (delta > 0 && delta < 2.0) // Reasonable BPM range: 30-120 BPM
+                    // Track this beat interval for BPM calculation
+                    _beatIntervals.Enqueue(timeSinceLastBeat);
+                    if (_beatIntervals.Count > BpmHistorySize)
                     {
-                        var instantBpm = 60.0 / delta;
-                        if (instantBpm >= 30 && instantBpm <= 200) // Filter out unreasonable values
+                        _beatIntervals.Dequeue();
+                    }
+                    
+                    // Calculate BPM from median of recent intervals (more robust than average)
+                    if (_beatIntervals.Count >= 3)
+                    {
+                        var sortedIntervals = _beatIntervals.OrderBy(x => x).ToArray();
+                        double medianInterval = sortedIntervals[sortedIntervals.Length / 2];
+                        double instantBpm = 60.0 / medianInterval;
+                        
+                        if (instantBpm >= 60 && instantBpm <= 200)
                         {
-                            // Smooth BPM calculation
-                            _bpm = (_bpm * 0.7) + (instantBpm * 0.3);
+                            // Smooth BPM with heavier weighting on current value
+                            _bpm = (_bpm * 0.6) + (instantBpm * 0.4);
                         }
                     }
                 }
@@ -436,12 +460,7 @@ public sealed class AudioBeatListener : IDisposable
                 _lastBeatTime = now;
                 var beat = new BeatInfo(_bpm, _beatIndex++);
                 
-                // Log every 10th beat to show it's working
-                if (_beatIndex % 10 == 0)
-                {
-                    Console.WriteLine($"[AudioBeatListener] Beat #{_beatIndex} detected - BPM: {_bpm:F1}");
-                }
-                
+                // Send beat to channel for processing
                 _ = _channel.Writer.WriteAsync(beat);
             }
         }
@@ -477,12 +496,12 @@ public sealed class HueBeatController
     private bool _isDimScheduled = false;
     private CancellationTokenSource? _dimCancellation;
 
-    public HueBeatController(LocalHueApi api, List<SimpleLight> lights, List<string> palette, int percentageToChange = 50)
+    public HueBeatController(LocalHueApi api, List<SimpleLight> lights, List<string> palette, int lightsToChange = 1)
     {
         _api = api;
         _lights = lights;
         _palette = palette.Count > 0 ? palette : new List<string> { "FFFFFF" };
-        _percentageToChange = Math.Clamp(percentageToChange, 10, 100);
+        _percentageToChange = Math.Max(1, Math.Min(lightsToChange, lights.Count)); // Clamp to 1..light count
 
         // Initialize light colors with palette colors
         InitializeLightColors();
@@ -526,14 +545,11 @@ public sealed class HueBeatController
                 _isDimScheduled = false;
             }
 
-            var updateTasks = new List<Task>();
-            bool colorsChanged = false;
-
             // Check if it's time to change colors for some lights
             if (_beatCounter >= _nextColorChangeAt)
             {
-                // Calculate how many lights to change color
-                var lightsToChange = Math.Max(1, (int)Math.Ceiling(_lights.Count * (_percentageToChange / 100.0)));
+                // How many lights to change color (based on slider)
+                var lightsToChange = Math.Max(1, Math.Min(_percentageToChange, _lights.Count));
 
                 // Randomly select lights to change color
                 var selectedLights = _lights
@@ -550,8 +566,6 @@ public sealed class HueBeatController
                     _lightColors[light.Id] = (x, y);
                 }
 
-                colorsChanged = true;
-
                 // Set next color change at a random interval (5-10 beats from now)
                 _nextColorChangeAt = _beatCounter + _random.Next(5, 11);
 
@@ -560,40 +574,41 @@ public sealed class HueBeatController
 
             // Calculate time between beats based on BPM
             double beatInterval = 60000.0 / beat.Bpm; // milliseconds per beat
-            bool isHighBpm = beat.Bpm > 120;
 
-            // On every beat: Flash all lights to full brightness
-            // For high BPM (>120), we only send color updates when colors change
-            // This reduces API load significantly
-            foreach (var light in _lights)
+            // Flash ALL lights on every beat to full brightness
+            // Send in small batches to avoid overwhelming the bridge
+            const int batchSize = 5; // Send 5 lights at a time
+
+            for (int i = 0; i < _lights.Count; i += batchSize)
             {
-                var (x, y) = _lightColors[light.Id];
+                var batch = _lights.Skip(i).Take(batchSize).ToList();
+                var batchTasks = new List<Task>();
 
-                UpdateLight update;
-
-                // At high BPM, only set color when it changes to reduce API calls
-                if (isHighBpm && !colorsChanged)
+                foreach (var light in batch)
                 {
-                    // Just brightness update (faster)
-                    update = new UpdateLight().SetBrightness(100);
-                }
-                else
-                {
-                    // Full update with color
-                    update = new UpdateLight()
-                        .TurnOn()
-                        .SetColor(x, y)
-                        .SetBrightness(100);
+                    var update = new UpdateLight().SetBrightness(100);
+                    batchTasks.Add(_api.Light.UpdateAsync(Guid.Parse(light.Id), update));
                 }
 
-                updateTasks.Add(_api.Light.UpdateAsync(Guid.Parse(light.Id), update));
+                try
+                {
+                    await Task.WhenAll(batchTasks);
+                }
+                catch (Exception ex)
+                {
+                    // Log but don't crash on API errors
+                    Console.WriteLine($"[HueBeatController] Warning during flash batch: {ex.Message}");
+                }
+
+                // Small delay between batches to prevent overload (only if not last batch)
+                if (i + batchSize < _lights.Count)
+                {
+                    await Task.Delay(5); // 5ms between batches
+                }
             }
 
-            await Task.WhenAll(updateTasks);
-
-            // Schedule dimming based on BPM
-            // At high BPM, use shorter dim delay and cancel on next beat
-            int dimDelay = isHighBpm ? (int)(beatInterval * 0.3) : 150;
+            // Schedule dimming
+            int dimDelay = (int)(beatInterval * 0.35); // Dim after 35% of beat interval
 
             _dimCancellation = new CancellationTokenSource();
             _isDimScheduled = true;
@@ -604,17 +619,35 @@ public sealed class HueBeatController
                 {
                     await Task.Delay(dimDelay, _dimCancellation.Token);
 
-                    var dimTasks = new List<Task>();
-                    foreach (var light in _lights)
+                    // Batch dim operations too
+                    const int batchSize = 5;
+                    for (int i = 0; i < _lights.Count; i += batchSize)
                     {
-                        // Just dim brightness, keep the color
-                        var update = new UpdateLight()
-                            .SetBrightness(25); // Dim brightness between beats
+                        var batch = _lights.Skip(i).Take(batchSize).ToList();
+                        var batchTasks = new List<Task>();
 
-                        dimTasks.Add(_api.Light.UpdateAsync(Guid.Parse(light.Id), update));
+                        foreach (var light in batch)
+                        {
+                            var update = new UpdateLight().SetBrightness(20);
+                            batchTasks.Add(_api.Light.UpdateAsync(Guid.Parse(light.Id), update));
+                        }
+
+                        try
+                        {
+                            await Task.WhenAll(batchTasks);
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"[HueBeatController] Warning during dim batch: {ex.Message}");
+                        }
+
+                        // Small delay between batches
+                        if (i + batchSize < _lights.Count)
+                        {
+                            await Task.Delay(5, _dimCancellation.Token);
+                        }
                     }
 
-                    await Task.WhenAll(dimTasks);
                     _isDimScheduled = false;
                 }
                 catch (OperationCanceledException)
@@ -623,16 +656,10 @@ public sealed class HueBeatController
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[HueBeatController] Error dimming lights: {ex.Message}");
+                    Console.WriteLine($"[HueBeatController] Warning during dim: {ex.Message}");
                     _isDimScheduled = false;
                 }
             }, token);
-
-            // Every 20 beats at high BPM, log performance
-            if (isHighBpm && _beatCounter % 20 == 0)
-            {
-                Console.WriteLine($"[HueBeatController] High BPM mode active ({beat.Bpm:F1} BPM) - Optimized updates");
-            }
         }
         catch (Exception ex)
         {

@@ -469,6 +469,20 @@
           "lib/net8.0/HueApi.ColorConverters.dll": {}
         }
       },
+      "HueApi.Entertainment/3.0.0": {
+        "type": "package",
+        "dependencies": {
+          "HueApi": "3.0.0",
+          "HueApi.ColorConverters": "3.0.0",
+          "Portable.BouncyCastle": "1.9.0"
+        },
+        "compile": {
+          "lib/net8.0/HueApi.Entertainment.dll": {}
+        },
+        "runtime": {
+          "lib/net8.0/HueApi.Entertainment.dll": {}
+        }
+      },
       "Melanchall.DryWetMidi/7.2.0": {
         "type": "package",
         "compile": {
@@ -492,6 +506,19 @@
         },
         "runtime": {
           "lib/net5.0/MicroCom.Runtime.dll": {}
+        }
+      },
+      "Portable.BouncyCastle/1.9.0": {
+        "type": "package",
+        "compile": {
+          "lib/netstandard2.0/BouncyCastle.Crypto.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/netstandard2.0/BouncyCastle.Crypto.dll": {
+            "related": ".xml"
+          }
         }
       },
       "ReactiveUI/20.1.1": {
@@ -1304,6 +1331,21 @@
         "lib/net9.0/HueApi.ColorConverters.dll"
       ]
     },
+    "HueApi.Entertainment/3.0.0": {
+      "sha512": "Tr+RTqTKWNaZ0M+sCUdWT+VpHb2/HmQKpDqBiG/vZvTLzSzWqDSps4E+yb8I+eIwbAWslP8Y62YIuqvxLfgvWA==",
+      "type": "package",
+      "path": "hueapi.entertainment/3.0.0",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "README.md",
+        "hueapi.entertainment.3.0.0.nupkg.sha512",
+        "hueapi.entertainment.nuspec",
+        "hueapi_logo.png",
+        "lib/net8.0/HueApi.Entertainment.dll",
+        "lib/net9.0/HueApi.Entertainment.dll"
+      ]
+    },
     "Melanchall.DryWetMidi/7.2.0": {
       "sha512": "iSD5vQtWqte5yq745x7WCY+HVhaQH4jt9Usf/3d3rDDf7uL7zJZNbJfSkF83XNQagc5io5NFAAQVm2EuI4CGWQ==",
       "type": "package",
@@ -1336,6 +1378,21 @@
         "lib/netstandard2.0/MicroCom.Runtime.dll",
         "microcom.runtime.0.11.0.nupkg.sha512",
         "microcom.runtime.nuspec"
+      ]
+    },
+    "Portable.BouncyCastle/1.9.0": {
+      "sha512": "eZZBCABzVOek+id9Xy04HhmgykF0wZg9wpByzrWN7q8qEI0Qen9b7tfd7w8VA3dOeesumMG7C5ZPy0jk7PSRHw==",
+      "type": "package",
+      "path": "portable.bouncycastle/1.9.0",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "lib/net40/BouncyCastle.Crypto.dll",
+        "lib/net40/BouncyCastle.Crypto.xml",
+        "lib/netstandard2.0/BouncyCastle.Crypto.dll",
+        "lib/netstandard2.0/BouncyCastle.Crypto.xml",
+        "portable.bouncycastle.1.9.0.nupkg.sha512",
+        "portable.bouncycastle.nuspec"
       ]
     },
     "ReactiveUI/20.1.1": {
@@ -1749,6 +1806,7 @@
       "Avalonia.Themes.Fluent >= 11.3.9",
       "HueApi >= 3.0.0",
       "HueApi.ColorConverters >= 3.0.0",
+      "HueApi.Entertainment >= 3.0.0",
       "Melanchall.DryWetMidi >= 7.2.0"
     ]
   },
@@ -1825,6 +1883,10 @@
             "version": "[3.0.0, )"
           },
           "HueApi.ColorConverters": {
+            "target": "Package",
+            "version": "[3.0.0, )"
+          },
+          "HueApi.Entertainment": {
             "target": "Package",
             "version": "[3.0.0, )"
           },

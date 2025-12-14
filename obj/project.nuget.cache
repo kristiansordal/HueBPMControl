@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "e9IP+L55/t0=",
+  "dgSpecHash": "l06IHfSXYW8=",
   "success": true,
   "projectFilePath": "/Users/kristiansordal/work/dev/hue-hapi/hue-hapi.csproj",
   "expectedPackageFiles": [
@@ -26,8 +26,10 @@
     "/Users/kristiansordal/.nuget/packages/harfbuzzsharp.nativeassets.win32/8.3.1.1/harfbuzzsharp.nativeassets.win32.8.3.1.1.nupkg.sha512",
     "/Users/kristiansordal/.nuget/packages/hueapi/3.0.0/hueapi.3.0.0.nupkg.sha512",
     "/Users/kristiansordal/.nuget/packages/hueapi.colorconverters/3.0.0/hueapi.colorconverters.3.0.0.nupkg.sha512",
+    "/Users/kristiansordal/.nuget/packages/hueapi.entertainment/3.0.0/hueapi.entertainment.3.0.0.nupkg.sha512",
     "/Users/kristiansordal/.nuget/packages/melanchall.drywetmidi/7.2.0/melanchall.drywetmidi.7.2.0.nupkg.sha512",
     "/Users/kristiansordal/.nuget/packages/microcom.runtime/0.11.0/microcom.runtime.0.11.0.nupkg.sha512",
+    "/Users/kristiansordal/.nuget/packages/portable.bouncycastle/1.9.0/portable.bouncycastle.1.9.0.nupkg.sha512",
     "/Users/kristiansordal/.nuget/packages/reactiveui/20.1.1/reactiveui.20.1.1.nupkg.sha512",
     "/Users/kristiansordal/.nuget/packages/skiasharp/2.88.9/skiasharp.2.88.9.nupkg.sha512",
     "/Users/kristiansordal/.nuget/packages/skiasharp.nativeassets.linux/2.88.9/skiasharp.nativeassets.linux.2.88.9.nupkg.sha512",

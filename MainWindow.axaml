@@ -7,258 +7,292 @@
         Title="Hue Beat Sync - Rekordbox Edition"
         Width="800" Height="650">
 
-  <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+  <TabControl Margin="0">
+    <!-- Main Tab -->
+    <TabItem Header="Main">
+      <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto,Auto">
 
-    <!-- Connection Settings -->
-    <StackPanel Grid.Row="0" Spacing="10">
-      <TextBlock Text="Connection Settings" FontSize="18" FontWeight="Bold"/>
-      <Grid ColumnDefinitions="120,*,100">
-        <TextBlock Grid.Column="0" Text="Bridge IP:" VerticalAlignment="Center"/>
-        <TextBox Grid.Column="1" Name="BridgeIpTextBox" Watermark="192.168.1.X" Margin="0,0,10,0"/>
-      </Grid>
-      <Grid ColumnDefinitions="120,*,100">
-        <TextBlock Grid.Column="0" Text="App Key:" VerticalAlignment="Center"/>
-        <TextBox Grid.Column="1" Name="AppKeyTextBox" Watermark="Paste your app key here" Margin="0,0,10,0"/>
-        <Button Grid.Column="2" Name="ConnectButton" Content="Connect"/>
-      </Grid>
-      <Grid ColumnDefinitions="*,Auto" Margin="0,5,0,0">
-        <TextBlock Grid.Column="0" Name="ConnectionStatus" Text="Not connected" Foreground="Gray"/>
-        <Button Grid.Column="1" Name="TestColorButton" Content="Test: Set All Lights" Margin="10,0,0,0" IsEnabled="False"/>
-      </Grid>
-    </StackPanel>
+        <!-- Status Bar -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+          <TextBlock Grid.Column="0" Name="ConnectionStatus" Text="Not connected" Foreground="Gray" FontSize="13"/>
+          <Button Grid.Column="1" Name="TestColorButton" Content="Test: Set All Lights" Margin="10,0,0,0" IsEnabled="False"/>
+        </Grid>
 
-    <Separator Grid.Row="1" Margin="0,20,0,20"/>
+        <Separator Grid.Row="1" Margin="0,0,0,20"/>
 
-    <!-- Beat Detection Settings -->
-    <StackPanel Grid.Row="2" Spacing="10">
-      <TextBlock Text="Beat Detection" FontSize="18" FontWeight="Bold"/>
-      <Grid ColumnDefinitions="120,*">
-        <TextBlock Grid.Column="0" Text="Input Mode:" VerticalAlignment="Center"/>
-        <ComboBox Grid.Column="1" Name="InputModeComboBox" SelectionChanged="OnInputModeChanged">
-          <ComboBoxItem Content="MIDI Clock" IsSelected="True"/>
-          <ComboBoxItem Content="Audio Input"/>
-        </ComboBox>
-      </Grid>
-      <Grid ColumnDefinitions="120,*" Name="MidiDeviceGrid">
-        <TextBlock Grid.Column="0" Text="MIDI Device:" VerticalAlignment="Center"/>
-        <ComboBox Grid.Column="1" Name="MidiDeviceComboBox"/>
-      </Grid>
-      <Grid ColumnDefinitions="120,*" Name="AudioDeviceGrid" IsVisible="False">
-        <TextBlock Grid.Column="0" Text="Audio Device:" VerticalAlignment="Center"/>
-        <ComboBox Grid.Column="1" Name="AudioDeviceComboBox"/>
-      </Grid>
-    </StackPanel>
+        <!-- Beat Detection -->
+        <StackPanel Grid.Row="2" Spacing="15">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Beat Detection" FontSize="18" FontWeight="Bold"/>
+            <Grid ColumnDefinitions="120,*">
+              <TextBlock Grid.Column="0" Text="Input Mode:" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" Name="InputModeComboBox" SelectionChanged="OnInputModeChanged">
+                <ComboBoxItem Content="MIDI Clock" IsSelected="True"/>
+                <ComboBoxItem Content="Audio Input"/>
+              </ComboBox>
+            </Grid>
+            <Grid ColumnDefinitions="120,*" Name="MidiDeviceGrid">
+              <TextBlock Grid.Column="0" Text="MIDI Device:" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" Name="MidiDeviceComboBox"/>
+            </Grid>
+            <Grid ColumnDefinitions="120,*" Name="AudioDeviceGrid" IsVisible="False">
+              <TextBlock Grid.Column="0" Text="Audio Device:" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" Name="AudioDeviceComboBox"/>
+            </Grid>
+          </StackPanel>
 
-    <!-- Color Palette -->
-    <StackPanel Grid.Row="3" Spacing="10" Margin="0,20,0,0">
-      <Grid ColumnDefinitions="*,Auto,Auto">
-        <TextBlock Grid.Column="0" Text="Color Palette" FontSize="18" FontWeight="Bold"/>
-        <Button Grid.Column="1" Name="ApplyPaletteButton" Content="Apply to Lights" Margin="0,0,5,0" IsEnabled="False"/>
-        <Button Grid.Column="2" Name="AddColorButton" Content="+ Add Color"/>
-      </Grid>
+          <!-- Color Palette -->
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock Grid.Column="0" Text="Color Palette" FontSize="18" FontWeight="Bold"/>
+              <Button Grid.Column="1" Name="ApplyPaletteButton" Content="Apply to Lights" Margin="0,0,5,0" IsEnabled="False"/>
+              <Button Grid.Column="2" Name="AddColorButton" Content="+ Add Color"/>
+            </Grid>
+            <TextBlock Name="CurrentPaletteLabel" Text="Starting palette: Purple → Red" FontSize="12" Foreground="#888" Margin="0,-5,0,5"/>
 
-      <ItemsControl Name="ColorPaletteList">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <UniformGrid Rows="1"/>
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <Border Height="60" CornerRadius="8" Margin="3" Background="{Binding ColorBrush}"
-                    Cursor="Hand" Tag="{Binding}" PointerPressed="OnColorPreviewClick" Name="ColorBlock">
-              <Grid>
-                <Button Content="✕" Tag="{Binding}" Click="OnRemoveColorClick"
-                        Background="#80000000" BorderThickness="0" Foreground="White"
-                        FontSize="16" FontWeight="Bold"
-                        Width="28" Height="28" CornerRadius="14"
-                        HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="5" Cursor="Hand" Opacity="0" Name="RemoveButton">
-                  <Button.Styles>
-                    <Style Selector="Button:pointerover">
-                      <Setter Property="Background" Value="#C0000000"/>
-                    </Style>
-                    <Style Selector="Border:pointerover Button">
-                      <Setter Property="Opacity" Value="1"/>
-                    </Style>
-                  </Button.Styles>
-                </Button>
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+            <ItemsControl Name="ColorPaletteList">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Rows="1"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Height="60" CornerRadius="8" Margin="3" Background="{Binding ColorBrush}"
+                          Cursor="Hand" Tag="{Binding}" PointerPressed="OnColorPreviewClick" Name="ColorBlock">
+                    <Grid>
+                      <Button Content="✕" Tag="{Binding}" Click="OnRemoveColorClick"
+                              Background="#80000000" BorderThickness="0" Foreground="White"
+                              FontSize="16" FontWeight="Bold"
+                              Width="28" Height="28" CornerRadius="14"
+                              HorizontalAlignment="Right" VerticalAlignment="Top"
+                              Margin="5" Cursor="Hand" Opacity="0" Name="RemoveButton">
+                        <Button.Styles>
+                          <Style Selector="Button:pointerover">
+                            <Setter Property="Background" Value="#C0000000"/>
+                          </Style>
+                          <Style Selector="Border:pointerover Button">
+                            <Setter Property="Opacity" Value="1"/>
+                          </Style>
+                        </Button.Styles>
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
-      <!-- Preset Palettes -->
-      <TextBlock Text="Presets" FontSize="14" FontWeight="SemiBold" Margin="0,15,0,5"/>
-      <WrapPanel>
-        <!-- Purple → Red -->
-        <Border Name="PresetPurpleRed" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
-          <Grid RowDefinitions="*,Auto">
-            <Border Grid.Row="0" CornerRadius="6,6,0,0">
-              <UniformGrid Columns="7">
-                <Border Background="#8B00FF"/>
-                <Border Background="#A020F0"/>
-                <Border Background="#C71585"/>
-                <Border Background="#DC143C"/>
-                <Border Background="#FF1493"/>
-                <Border Background="#FF0040"/>
-                <Border Background="#FF0000"/>
-              </UniformGrid>
-            </Border>
-            <TextBlock Grid.Row="1" Text="Purple → Red" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
-          </Grid>
-        </Border>
+            <!-- Preset Palettes -->
+            <TextBlock Text="Presets" FontSize="14" FontWeight="SemiBold" Margin="0,15,0,5"/>
+            <WrapPanel>
+              <!-- Purple → Red -->
+              <Border Name="PresetPurpleRed" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
+                <Grid RowDefinitions="*,Auto">
+                  <Border Grid.Row="0" CornerRadius="6,6,0,0">
+                    <UniformGrid Columns="7">
+                      <Border Background="#8B00FF"/>
+                      <Border Background="#A020F0"/>
+                      <Border Background="#C71585"/>
+                      <Border Background="#DC143C"/>
+                      <Border Background="#FF1493"/>
+                      <Border Background="#FF0040"/>
+                      <Border Background="#FF0000"/>
+                    </UniformGrid>
+                  </Border>
+                  <TextBlock Grid.Row="1" Text="Purple → Red" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
+                </Grid>
+              </Border>
 
-        <!-- Ocean Vibes -->
-        <Border Name="PresetOcean" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
-          <Grid RowDefinitions="*,Auto">
-            <Border Grid.Row="0" CornerRadius="6,6,0,0">
-              <UniformGrid Columns="7">
-                <Border Background="#0047AB"/>
-                <Border Background="#0066CC"/>
-                <Border Background="#0080FF"/>
-                <Border Background="#00CED1"/>
-                <Border Background="#00E5E5"/>
-                <Border Background="#20B2AA"/>
-                <Border Background="#48D1CC"/>
-              </UniformGrid>
-            </Border>
-            <TextBlock Grid.Row="1" Text="Ocean Vibes" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
-          </Grid>
-        </Border>
+              <!-- Ocean Vibes -->
+              <Border Name="PresetOcean" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
+                <Grid RowDefinitions="*,Auto">
+                  <Border Grid.Row="0" CornerRadius="6,6,0,0">
+                    <UniformGrid Columns="7">
+                      <Border Background="#0047AB"/>
+                      <Border Background="#0066CC"/>
+                      <Border Background="#0080FF"/>
+                      <Border Background="#00CED1"/>
+                      <Border Background="#00E5E5"/>
+                      <Border Background="#20B2AA"/>
+                      <Border Background="#48D1CC"/>
+                    </UniformGrid>
+                  </Border>
+                  <TextBlock Grid.Row="1" Text="Ocean Vibes" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
+                </Grid>
+              </Border>
 
-        <!-- Sunset -->
-        <Border Name="PresetSunset" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
-          <Grid RowDefinitions="*,Auto">
-            <Border Grid.Row="0" CornerRadius="6,6,0,0">
-              <UniformGrid Columns="7">
-                <Border Background="#FF4500"/>
-                <Border Background="#FF6347"/>
-                <Border Background="#FF7F50"/>
-                <Border Background="#FFA500"/>
-                <Border Background="#FFB347"/>
-                <Border Background="#FF8C00"/>
-                <Border Background="#FF69B4"/>
-              </UniformGrid>
-            </Border>
-            <TextBlock Grid.Row="1" Text="Sunset" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
-          </Grid>
-        </Border>
+              <!-- Sunset -->
+              <Border Name="PresetSunset" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
+                <Grid RowDefinitions="*,Auto">
+                  <Border Grid.Row="0" CornerRadius="6,6,0,0">
+                    <UniformGrid Columns="7">
+                      <Border Background="#FF4500"/>
+                      <Border Background="#FF6347"/>
+                      <Border Background="#FF7F50"/>
+                      <Border Background="#FFA500"/>
+                      <Border Background="#FFB347"/>
+                      <Border Background="#FF8C00"/>
+                      <Border Background="#FF69B4"/>
+                    </UniformGrid>
+                  </Border>
+                  <TextBlock Grid.Row="1" Text="Sunset" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
+                </Grid>
+              </Border>
 
-        <!-- Cyberpunk -->
-        <Border Name="PresetCyber" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
-          <Grid RowDefinitions="*,Auto">
-            <Border Grid.Row="0" CornerRadius="6,6,0,0">
-              <UniformGrid Columns="7">
-                <Border Background="#FF00FF"/>
-                <Border Background="#FF00AA"/>
-                <Border Background="#FF0088"/>
-                <Border Background="#00FFFF"/>
-                <Border Background="#00CCFF"/>
-                <Border Background="#0099FF"/>
-                <Border Background="#FF1493"/>
-              </UniformGrid>
-            </Border>
-            <TextBlock Grid.Row="1" Text="Cyberpunk" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
-          </Grid>
-        </Border>
+              <!-- Cyberpunk -->
+              <Border Name="PresetCyber" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
+                <Grid RowDefinitions="*,Auto">
+                  <Border Grid.Row="0" CornerRadius="6,6,0,0">
+                    <UniformGrid Columns="7">
+                      <Border Background="#FF00FF"/>
+                      <Border Background="#FF00AA"/>
+                      <Border Background="#FF0088"/>
+                      <Border Background="#00FFFF"/>
+                      <Border Background="#00CCFF"/>
+                      <Border Background="#0099FF"/>
+                      <Border Background="#FF1493"/>
+                    </UniformGrid>
+                  </Border>
+                  <TextBlock Grid.Row="1" Text="Cyberpunk" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
+                </Grid>
+              </Border>
 
-        <!-- Forest -->
-        <Border Name="PresetForest" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
-          <Grid RowDefinitions="*,Auto">
-            <Border Grid.Row="0" CornerRadius="6,6,0,0">
-              <UniformGrid Columns="7">
-                <Border Background="#006400"/>
-                <Border Background="#228B22"/>
-                <Border Background="#32CD32"/>
-                <Border Background="#00FF00"/>
-                <Border Background="#7FFF00"/>
-                <Border Background="#ADFF2F"/>
-                <Border Background="#9ACD32"/>
-              </UniformGrid>
-            </Border>
-            <TextBlock Grid.Row="1" Text="Forest" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
-          </Grid>
-        </Border>
+              <!-- Forest -->
+              <Border Name="PresetForest" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
+                <Grid RowDefinitions="*,Auto">
+                  <Border Grid.Row="0" CornerRadius="6,6,0,0">
+                    <UniformGrid Columns="7">
+                      <Border Background="#006400"/>
+                      <Border Background="#228B22"/>
+                      <Border Background="#32CD32"/>
+                      <Border Background="#00FF00"/>
+                      <Border Background="#7FFF00"/>
+                      <Border Background="#ADFF2F"/>
+                      <Border Background="#9ACD32"/>
+                    </UniformGrid>
+                  </Border>
+                  <TextBlock Grid.Row="1" Text="Forest" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
+                </Grid>
+              </Border>
 
-        <!-- Fire -->
-        <Border Name="PresetFire" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
-          <Grid RowDefinitions="*,Auto">
-            <Border Grid.Row="0" CornerRadius="6,6,0,0">
-              <UniformGrid Columns="7">
-                <Border Background="#8B0000"/>
-                <Border Background="#B22222"/>
-                <Border Background="#DC143C"/>
-                <Border Background="#FF4500"/>
-                <Border Background="#FF6347"/>
-                <Border Background="#FFA500"/>
-                <Border Background="#FFD700"/>
-              </UniformGrid>
-            </Border>
-            <TextBlock Grid.Row="1" Text="Fire" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
-          </Grid>
-        </Border>
-
-        <!-- Rainbow -->
-        <Border Name="PresetRainbow" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
-          <Grid RowDefinitions="*,Auto">
-            <Border Grid.Row="0" CornerRadius="6,6,0,0">
-              <UniformGrid Columns="7">
-                <Border Background="#FF0000"/>
-                <Border Background="#FF7F00"/>
-                <Border Background="#FFFF00"/>
-                <Border Background="#00FF00"/>
-                <Border Background="#0000FF"/>
-                <Border Background="#4B0082"/>
-                <Border Background="#9400D3"/>
-              </UniformGrid>
-            </Border>
-            <TextBlock Grid.Row="1" Text="Rainbow" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
-          </Grid>
-        </Border>
-
-        <!-- Neon -->
-        <Border Name="PresetNeon" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
-          <Grid RowDefinitions="*,Auto">
-            <Border Grid.Row="0" CornerRadius="6,6,0,0">
-              <UniformGrid Columns="7">
-                <Border Background="#39FF14"/>
-                <Border Background="#FFFF00"/>
-                <Border Background="#FF10F0"/>
-                <Border Background="#00FFFF"/>
-                <Border Background="#FF006E"/>
-                <Border Background="#DFFF00"/>
-                <Border Background="#BC13FE"/>
-              </UniformGrid>
-            </Border>
-            <TextBlock Grid.Row="1" Text="Neon" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
-          </Grid>
-        </Border>
-      </WrapPanel>
-    </StackPanel>
-
-    <!-- Beat Settings -->
-    <StackPanel Grid.Row="4" Spacing="10" Margin="0,20,0,20">
-      <TextBlock Text="Beat Settings" FontSize="18" FontWeight="Bold"/>
-      <Grid ColumnDefinitions="200,*,80">
-        <TextBlock Grid.Column="0" Text="Lights to change per beat:" VerticalAlignment="Center"/>
-        <Slider Grid.Column="1" Name="LightPercentageSlider" Minimum="10" Maximum="100" Value="50" TickFrequency="10" IsSnapToTickEnabled="True"/>
-        <TextBlock Grid.Column="2" Text="{Binding #LightPercentageSlider.Value, StringFormat={}{0:0}%}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-      </Grid>
-    </StackPanel>
-
-    <!-- Control Panel -->
-    <Grid Grid.Row="5" ColumnDefinitions="*,*,200">
-      <Button Grid.Column="0" Name="StartButton" Content="Start Sync" FontSize="16" Height="50" Margin="0,0,5,0"/>
-      <Button Grid.Column="1" Name="StopButton" Content="Stop Sync" FontSize="16" Height="50" Margin="5,0" IsEnabled="False"/>
-      <Border Grid.Column="2" Background="#2a2a2a" CornerRadius="8" Padding="15" Margin="10,0,0,0">
-        <StackPanel>
-          <TextBlock Text="Current BPM" FontSize="12" Foreground="Gray" HorizontalAlignment="Center"/>
-          <TextBlock Name="BpmDisplay" Text="--" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
+              <!-- Fire -->
+              <Border Name="PresetFire" CornerRadius="6" Margin="0,0,8,8" Cursor="Hand" Height="50" Width="140">
+                <Grid RowDefinitions="*,Auto">
+                  <Border Grid.Row="0" CornerRadius="6,6,0,0">
+                    <UniformGrid Columns="7">
+                      <Border Background="#8B0000"/>
+                      <Border Background="#B22222"/>
+                      <Border Background="#DC143C"/>
+                      <Border Background="#FF4500"/>
+                      <Border Background="#FF6347"/>
+                      <Border Background="#FFA500"/>
+                      <Border Background="#FFD700"/>
+                    </UniformGrid>
+                  </Border>
+                  <TextBlock Grid.Row="1" Text="Fire" FontSize="11" HorizontalAlignment="Center" Margin="0,4"/>
+                </Grid>
+              </Border>
+            </WrapPanel>
+          </StackPanel>
         </StackPanel>
-      </Border>
-    </Grid>
 
-  </Grid>
+        <!-- Beat Settings -->
+        <StackPanel Grid.Row="3" Spacing="12" Margin="0,20,0,20">
+          <TextBlock Text="Beat Settings" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+
+          <!-- BPM Control Row -->
+          <Grid ColumnDefinitions="Auto,Auto,Auto,*" Margin="0,0,0,15">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="BPM:" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBox Name="BpmInputBox" Text="128" Width="60" FontSize="14" VerticalAlignment="Center"/>
+            </StackPanel>
+            <Button Grid.Column="1" Name="LockBpmButton" Content="🔓 Lock" FontSize="12" Margin="10,0,0,0" Padding="10,5" Click="OnLockBpmClick"/>
+            <TextBlock Grid.Column="2" Name="DetectedBpmLabel" Text="Detected: --" FontSize="12" Foreground="#888" VerticalAlignment="Center" Margin="15,0,0,0"/>
+            <TextBlock Grid.Column="3" Name="BpmStatusLabel" Text="" FontSize="11" Foreground="#666" VerticalAlignment="Center" Margin="15,0,0,0"/>
+          </Grid>
+
+          <!-- Lights per beat -->
+          <StackPanel Spacing="5">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Grid.Column="0" Text="Lights per beat" FontSize="13" Foreground="#999"/>
+              <TextBlock Grid.Column="1" Text="{Binding #LightPercentageSlider.Value, StringFormat={}{0:0}}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" Foreground="#DDD"/>
+            </Grid>
+            <Slider Name="LightPercentageSlider" Minimum="1" Maximum="6" Value="3" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnLightSliderChanged"/>
+          </StackPanel>
+
+          <!-- Max brightness -->
+          <StackPanel Spacing="5">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Grid.Column="0" Text="Max brightness" FontSize="13" Foreground="#999"/>
+              <TextBlock Grid.Column="1" Text="{Binding #MaxBrightnessSlider.Value, StringFormat={}{0:P0}}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" Foreground="#DDD"/>
+            </Grid>
+            <Slider Name="MaxBrightnessSlider" Minimum="0.2" Maximum="1.0" Value="1.0" SmallChange="0.05" LargeChange="0.1" ValueChanged="OnBrightnessSliderChanged"/>
+          </StackPanel>
+
+          <!-- Min brightness -->
+          <StackPanel Spacing="5">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Grid.Column="0" Text="Min brightness" FontSize="13" Foreground="#999"/>
+              <TextBlock Grid.Column="1" Text="{Binding #MinBrightnessSlider.Value, StringFormat={}{0:P0}}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" Foreground="#DDD"/>
+            </Grid>
+            <Slider Name="MinBrightnessSlider" Minimum="0.0" Maximum="0.9" Value="0.5" SmallChange="0.05" LargeChange="0.1" ValueChanged="OnBrightnessSliderChanged"/>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Control Panel -->
+        <Grid Grid.Row="4" ColumnDefinitions="*,*,250">
+          <Button Grid.Column="0" Name="StartButton" Content="Start Sync" FontSize="16" Height="50" Margin="0,0,5,0"/>
+          <Button Grid.Column="1" Name="StopButton" Content="Stop Sync" FontSize="16" Height="50" Margin="5,0" IsEnabled="False"/>
+          <Border Grid.Column="2" Background="#2a2a2a" CornerRadius="8" Padding="15" Margin="10,0,0,0">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="Current BPM" FontSize="12" Foreground="Gray" HorizontalAlignment="Center"/>
+                <Button Grid.Column="1" Name="UnlockBpmButton" Content="🔓" FontSize="12" Padding="4,2"
+                        ToolTip.Tip="Unlock BPM (return to auto-detection)" IsVisible="False" Click="OnUnlockBpmClick"/>
+              </Grid>
+              <TextBlock Name="BpmDisplay" Text="--" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
+              <TextBlock Name="TapTempoStatus" Text="Hold Shift to tap tempo" FontSize="10"
+                         Foreground="#888" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+      </Grid>
+    </TabItem>
+
+    <!-- Settings Tab -->
+    <TabItem Header="Settings">
+      <Grid Margin="20" RowDefinitions="Auto,*">
+        <TextBlock Grid.Row="0" Text="Connection Settings" FontSize="20" FontWeight="Bold" Margin="0,0,0,20"/>
+
+        <StackPanel Grid.Row="1" Spacing="15" MaxWidth="600" HorizontalAlignment="Left">
+          <Grid ColumnDefinitions="150,*,100">
+            <TextBlock Grid.Column="0" Text="Bridge IP:" VerticalAlignment="Center" FontSize="14"/>
+            <TextBox Grid.Column="1" Name="BridgeIpTextBox" Watermark="192.168.1.X" Margin="0,0,10,0"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="150,*,100">
+            <TextBlock Grid.Column="0" Text="App Key:" VerticalAlignment="Center" FontSize="14"/>
+            <TextBox Grid.Column="1" Name="AppKeyTextBox" Watermark="Paste your app key here" Margin="0,0,10,0"/>
+            <Button Grid.Column="2" Name="ConnectButton" Content="Connect"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="150,*,100">
+            <TextBlock Grid.Column="0" Text="Client Key:" VerticalAlignment="Center" FontSize="14"/>
+            <TextBox Grid.Column="1" Name="ClientKeyTextBox" Watermark="Entertainment API client key" Margin="0,0,10,0"/>
+            <Button Grid.Column="2" Name="GenerateClientKeyButton" Content="Generate"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="150,*">
+            <TextBlock Grid.Column="0" Text="Entertainment Area:" VerticalAlignment="Center" FontSize="14"/>
+            <ComboBox Grid.Column="1" Name="EntertainmentAreaComboBox" IsEnabled="False"/>
+          </Grid>
+
+          <TextBlock Text="Note: Bridge IP, App Key, and Client Key are automatically saved. The entertainment area is automatically activated when you click Start Sync."
+                     TextWrapping="Wrap" FontSize="12" Foreground="#888" Margin="0,20,0,0"/>
+        </StackPanel>
+      </Grid>
+    </TabItem>
+  </TabControl>
+
 </Window>

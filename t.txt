@@ -1,0 +1,8 @@
+curl -X PUT https://192.168.10.143/clip/v2/resource/entertainment_configuration/7233a85c-d7e7-4c35-9798-5a9acdd7fe10 \
+-H "hue-application-key: q4oi-VByW-5yUD56wNVEG9BbDJ4aqozG5kHqXDP4" \
+-H "Content-Type: application/json" \
+-d '{"action":"start"}' \
+--insecure
+
+D1056DEDC71AD7932588AEC6E9467409
+Qkcg0L-EBs0gFZ6hwUqBjVIX3uVjuxa7zuUeMZEK

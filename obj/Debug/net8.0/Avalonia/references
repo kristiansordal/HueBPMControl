@@ -21,10 +21,12 @@
 /Users/kristiansordal/.nuget/packages/avalonia.win32/11.3.9/lib/net8.0/Avalonia.Win32.Automation.dll
 /Users/kristiansordal/.nuget/packages/avalonia.win32/11.3.9/lib/net8.0/Avalonia.Win32.dll
 /Users/kristiansordal/.nuget/packages/avalonia.x11/11.3.9/lib/net8.0/Avalonia.X11.dll
+/Users/kristiansordal/.nuget/packages/portable.bouncycastle/1.9.0/lib/netstandard2.0/BouncyCastle.Crypto.dll
 /Users/kristiansordal/.nuget/packages/dynamicdata/8.4.1/lib/net8.0/DynamicData.dll
 /Users/kristiansordal/.nuget/packages/harfbuzzsharp/8.3.1.1/lib/net8.0/HarfBuzzSharp.dll
 /Users/kristiansordal/.nuget/packages/hueapi.colorconverters/3.0.0/lib/net8.0/HueApi.ColorConverters.dll
 /Users/kristiansordal/.nuget/packages/hueapi/3.0.0/lib/net8.0/HueApi.dll
+/Users/kristiansordal/.nuget/packages/hueapi.entertainment/3.0.0/lib/net8.0/HueApi.Entertainment.dll
 /Users/kristiansordal/.nuget/packages/melanchall.drywetmidi/7.2.0/lib/netstandard2.0/Melanchall.DryWetMidi.dll
 /Users/kristiansordal/.nuget/packages/microcom.runtime/0.11.0/lib/net5.0/MicroCom.Runtime.dll
 /usr/local/share/dotnet/packs/Microsoft.NETCore.App.Ref/8.0.20/ref/net8.0/Microsoft.CSharp.dll

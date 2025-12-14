@@ -77,6 +77,10 @@
               "target": "Package",
               "version": "[3.0.0, )"
             },
+            "HueApi.Entertainment": {
+              "target": "Package",
+              "version": "[3.0.0, )"
+            },
             "Melanchall.DryWetMidi": {
               "target": "Package",
               "version": "[7.2.0, )"

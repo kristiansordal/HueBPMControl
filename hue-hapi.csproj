@@ -17,6 +17,7 @@
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.9" />
     <PackageReference Include="HueApi" Version="3.0.0" />
     <PackageReference Include="HueApi.ColorConverters" Version="3.0.0" />
+    <PackageReference Include="HueApi.Entertainment" Version="3.0.0" />
     <PackageReference Include="Melanchall.DryWetMidi" Version="7.2.0" />
   </ItemGroup>
 
