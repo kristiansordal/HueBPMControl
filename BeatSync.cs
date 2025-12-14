@@ -88,11 +88,24 @@ public sealed class AudioBeatListener : IDisposable
     private const int BpmHistorySize = 8;  // Number of intervals to average for BPM
     private System.Diagnostics.Process? _ffmpegProcess;
     private bool _disposed = false;
-    
+
     // Low-pass filter state for bass isolation
     private double _lpfState1 = 0;
     private double _lpfState2 = 0;
     private const double LpfCutoff = 150.0;  // Hz - focus on kick drum frequencies
+
+    // Advanced BPM detection using autocorrelation
+    private readonly Queue<double> _energyHistoryForBpm = new();
+    private const int BpmAnalysisWindowSamples = 88200; // 2 seconds at 44.1kHz
+    private readonly List<double> _bpmCandidates = new();
+    private double _confirmedBpm = 128;
+    private int _bpmConfidenceCounter = 0;
+    private const int BpmConfidenceThreshold = 10; // Number of consistent readings needed
+
+    // Phase tracking for beat prediction
+    private double _beatPhase = 0;  // Current position in beat cycle (0-1)
+    private double _lastBeatPredictionError = 0;
+    private const double PhaseCorrection = 0.15; // How much to adjust phase based on errors
 
     public AudioBeatListener(int deviceIndex, Channel<BeatInfo> channel)
     {
@@ -387,28 +400,36 @@ public sealed class AudioBeatListener : IDisposable
         {
             return;
         }
-        
+
         // Apply low-pass filter and calculate bass energy
         double bassEnergy = 0;
         for (int i = 0; i < sampleCount; i++)
         {
             short sample = BitConverter.ToInt16(buffer, i * 2);
             double normalized = sample / 32768.0;
-            
+
             // Apply low-pass filter to isolate bass frequencies
             double bassSample = ApplyLowPassFilter(normalized);
             bassEnergy += bassSample * bassSample;
         }
-        
+
         // RMS of bass frequencies
         double bassRms = Math.Sqrt(bassEnergy / sampleCount) * 1000;
 
         lock (_lock)
         {
             _bassEnergyHistory.Enqueue(bassRms);
+            _energyHistoryForBpm.Enqueue(bassRms);
+
             if (_bassEnergyHistory.Count > HistorySize)
             {
                 _bassEnergyHistory.Dequeue();
+            }
+
+            // Keep 2 seconds of energy data for BPM analysis
+            if (_energyHistoryForBpm.Count > BpmAnalysisWindowSamples / (bytesRead / 2))
+            {
+                _energyHistoryForBpm.Dequeue();
             }
 
             if (_bassEnergyHistory.Count < HistorySize / 2)
@@ -416,22 +437,41 @@ public sealed class AudioBeatListener : IDisposable
                 return; // Need more data
             }
 
+            // Perform autocorrelation-based BPM detection every ~0.5 seconds
+            if (_energyHistoryForBpm.Count >= 20)
+            {
+                PerformBpmAnalysis();
+            }
+
             // Calculate average and variance of bass energy
             double avgEnergy = _bassEnergyHistory.Average();
             double variance = _bassEnergyHistory.Sum(e => (e - avgEnergy) * (e - avgEnergy)) / _bassEnergyHistory.Count;
             double stdDev = Math.Sqrt(variance);
-            
+
             // Adaptive threshold: use standard deviation for more robust detection
             double threshold = avgEnergy + (stdDev * BeatThreshold);
-            
+
             // Minimum energy floor to avoid triggering on silence
             if (avgEnergy < 0.01) return;
-            
+
             var now = _stopwatch.Elapsed.TotalSeconds;
             double timeSinceLastBeat = _lastBeatTime >= 0 ? now - _lastBeatTime : 999;
-            
-            // Detect beat: energy spike above threshold AND enough time since last beat
-            if (bassRms > threshold && timeSinceLastBeat >= MinBeatInterval)
+
+            // Update beat phase based on confirmed BPM
+            if (_confirmedBpm > 0)
+            {
+                double beatInterval = 60.0 / _confirmedBpm;
+                double deltaTime = timeSinceLastBeat;
+                _beatPhase = (_beatPhase + (deltaTime / beatInterval)) % 1.0;
+            }
+
+            // Predict when the next beat should occur based on phase
+            double expectedBeatPhase = 0.0; // Beat should occur at phase 0
+            double phaseDiff = Math.Abs(_beatPhase - expectedBeatPhase);
+            bool nearExpectedBeat = phaseDiff < 0.2 || phaseDiff > 0.8; // Within 20% of expected beat
+
+            // Detect beat: energy spike above threshold AND (enough time since last beat OR near expected beat)
+            if (bassRms > threshold && (timeSinceLastBeat >= MinBeatInterval || nearExpectedBeat))
             {
                 if (_lastBeatTime >= 0 && timeSinceLastBeat <= MaxBeatInterval)
                 {
@@ -441,27 +481,132 @@ public sealed class AudioBeatListener : IDisposable
                     {
                         _beatIntervals.Dequeue();
                     }
-                    
+
                     // Calculate BPM from median of recent intervals (more robust than average)
                     if (_beatIntervals.Count >= 3)
                     {
                         var sortedIntervals = _beatIntervals.OrderBy(x => x).ToArray();
                         double medianInterval = sortedIntervals[sortedIntervals.Length / 2];
                         double instantBpm = 60.0 / medianInterval;
-                        
+
                         if (instantBpm >= 60 && instantBpm <= 200)
                         {
                             // Smooth BPM with heavier weighting on current value
                             _bpm = (_bpm * 0.6) + (instantBpm * 0.4);
                         }
                     }
+
+                    // Phase correction: adjust phase based on when beat actually occurred
+                    if (_confirmedBpm > 0)
+                    {
+                        _lastBeatPredictionError = phaseDiff;
+                        _beatPhase = 0; // Reset phase on actual beat
+
+                        // If we're consistently off, adjust the BPM slightly
+                        if (Math.Abs(_lastBeatPredictionError) > 0.1)
+                        {
+                            double correction = _lastBeatPredictionError * PhaseCorrection;
+                            _bpm *= (1.0 + correction * 0.01); // Small BPM adjustment
+                        }
+                    }
                 }
-                
+
                 _lastBeatTime = now;
-                var beat = new BeatInfo(_bpm, _beatIndex++);
-                
+
+                // Use confirmed BPM if available, otherwise use reactive BPM
+                double reportedBpm = _confirmedBpm > 0 ? _confirmedBpm : _bpm;
+                var beat = new BeatInfo(reportedBpm, _beatIndex++);
+
                 // Send beat to channel for processing
                 _ = _channel.Writer.WriteAsync(beat);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Perform autocorrelation analysis to detect BPM from energy patterns
+    /// This finds periodic patterns in the bass energy over time
+    /// </summary>
+    private void PerformBpmAnalysis()
+    {
+        var energyArray = _energyHistoryForBpm.ToArray();
+        if (energyArray.Length < 40)
+            return;
+
+        // Autocorrelation to find periodicity
+        // We'll check for periods corresponding to 60-200 BPM
+        var autocorrelation = new List<(double lag, double correlation)>();
+
+        // Each energy sample represents multiple audio samples
+        // Estimate samples per energy reading
+        double samplesPerEnergyReading = (double)BpmAnalysisWindowSamples / energyArray.Length;
+
+        // Test lags corresponding to 60-200 BPM
+        for (int bpm = 60; bpm <= 200; bpm += 2)
+        {
+            double beatInterval = 60.0 / bpm; // seconds per beat
+            int lagSamples = (int)(beatInterval * SampleRate / samplesPerEnergyReading);
+
+            if (lagSamples >= energyArray.Length - 1)
+                continue;
+
+            // Calculate autocorrelation at this lag
+            double correlation = 0;
+            int count = 0;
+            for (int i = 0; i < energyArray.Length - lagSamples; i++)
+            {
+                correlation += energyArray[i] * energyArray[i + lagSamples];
+                count++;
+            }
+
+            if (count > 0)
+            {
+                correlation /= count;
+                autocorrelation.Add((bpm, correlation));
+            }
+        }
+
+        // Find BPM with highest autocorrelation
+        if (autocorrelation.Count > 0)
+        {
+            var bestMatch = autocorrelation.OrderByDescending(x => x.correlation).First();
+            double detectedBpm = bestMatch.lag;
+
+            // Add to candidates
+            _bpmCandidates.Add(detectedBpm);
+            if (_bpmCandidates.Count > 5)
+            {
+                _bpmCandidates.RemoveAt(0);
+            }
+
+            // Check for consistency - if we see similar BPM multiple times, confirm it
+            if (_bpmCandidates.Count >= 3)
+            {
+                double avgCandidate = _bpmCandidates.Average();
+                double variance = _bpmCandidates.Sum(b => Math.Pow(b - avgCandidate, 2)) / _bpmCandidates.Count;
+                double stdDev = Math.Sqrt(variance);
+
+                // If candidates are consistent (low variance), confirm the BPM
+                if (stdDev < 5.0) // Within 5 BPM variance
+                {
+                    _bpmConfidenceCounter++;
+
+                    if (_bpmConfidenceCounter >= BpmConfidenceThreshold)
+                    {
+                        double newConfirmedBpm = Math.Round(avgCandidate);
+
+                        // Only update if significantly different
+                        if (Math.Abs(newConfirmedBpm - _confirmedBpm) > 2.0)
+                        {
+                            _confirmedBpm = newConfirmedBpm;
+                            Console.WriteLine($"[BPM Analysis] Confirmed BPM: {_confirmedBpm:F0} (autocorrelation: {bestMatch.correlation:F3})");
+                        }
+                    }
+                }
+                else
+                {
+                    _bpmConfidenceCounter = 0; // Reset if inconsistent
+                }
             }
         }
     }

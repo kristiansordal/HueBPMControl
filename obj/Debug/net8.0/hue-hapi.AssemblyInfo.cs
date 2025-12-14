@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("hue-hapi")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+762e284a85fb87664d518d83626544bb19ab1137")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0866b994427e387c92926683763fa7909117e9aa")]
 [assembly: System.Reflection.AssemblyProductAttribute("hue-hapi")]
 [assembly: System.Reflection.AssemblyTitleAttribute("hue-hapi")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

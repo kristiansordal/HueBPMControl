@@ -83,3 +83,4 @@
 /Users/kristiansordal/work/dev/hue-hapi/obj/Debug/net8.0/hue-hapi.pdb
 /Users/kristiansordal/work/dev/hue-hapi/obj/Debug/net8.0/hue-hapi.genruntimeconfig.cache
 /Users/kristiansordal/work/dev/hue-hapi/obj/Debug/net8.0/ref/hue-hapi.dll
+/Users/kristiansordal/work/dev/hue-hapi/obj/Debug/net8.0/hue-hapi.sourcelink.json
